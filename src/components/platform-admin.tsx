@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { adminAccountHref, adminCrmHref } from '@/lib/admin-links';
 import { api, useApp, useResource } from '@/lib/client';
 import { dateLabel, digits, money } from '@/lib/format';
 import type { CafeFeatures, FeatureKey } from '@/lib/cafe-features';
@@ -23,13 +24,14 @@ import type { AdminOverview } from '@/lib/admin-overview';
 import { PartnerCrm } from './partner-crm';
 import { paymentStatusLabels, paymentIsPending } from './payment-status';
 import { PersianDateInput } from './persian-date';
+import { PlatformCafeOnboarding } from './platform-cafe-onboarding';
 import { Badge, Confirm, Empty, ErrorBox, Field, Form, Loading, LoginGate, PageTitle } from './ui';
 
 const sections = [
   ['dashboard', 'خلاصه'],
-  ['users', 'حساب‌ها'],
-  ['crm', 'پیگیری همکاری کافه‌ها'],
+  ['crm', 'مشتریان و همکاری کافه‌ها'],
   ['cafes', 'کافه‌ها و امکانات'],
+  ['cafe-onboarding', 'ثبت کافه و شعبه'],
   ['placements', 'جایگاه‌های صفحه اول'],
   ['orders', 'سفارش‌ها'],
   ['payments', 'پرداخت'],
@@ -75,18 +77,26 @@ type PanelData = {
 
 export function PlatformAdminView({
   section = 'dashboard',
+  crmAccounts,
   userId,
 }: {
   section?: string;
+  crmAccounts: boolean;
   userId?: string;
 }) {
   const { data } = useApp();
   if (!data?.user) return <LoginGate>{null}</LoginGate>;
   if (!data.platformAdmin) return <ErrorBox message="دسترسی میز مدیریت ویتکو مجاز نیست." />;
   const selected = sections.find(([path]) => path === section)?.[0] || 'dashboard';
+  const isCrm = selected === 'crm';
+  const isOnboarding = selected === 'cafe-onboarding';
   return (
     <>
-      <PageTitle title="مدیریت ویتکو" />
+      <PageTitle
+        title={
+          isCrm ? 'مدیریت ارتباط با مشتریان' : isOnboarding ? 'ثبت کافه و شعبه' : 'مدیریت ویتکو'
+        }
+      />
       <nav className="service-admin-nav" aria-label="بخش‌های میز مدیریت">
         {sections.map(([path, label]) => (
           <Link
@@ -99,15 +109,39 @@ export function PlatformAdminView({
           </Link>
         ))}
       </nav>
-      {selected === 'crm' ? (
-        <PartnerCrm />
+      {isCrm ? (
+        <>
+          <nav className="service-admin-nav" aria-label="بخش‌های مدیریت ارتباط با مشتریان">
+            <Link
+              href={adminAccountHref()}
+              aria-current={crmAccounts ? 'page' : undefined}
+              className={'button ' + (crmAccounts ? 'primary' : 'secondary')}
+            >
+              حساب‌های کاربری
+            </Link>
+            <Link
+              href={adminCrmHref}
+              aria-current={crmAccounts ? undefined : 'page'}
+              className={'button ' + (crmAccounts ? 'secondary' : 'primary')}
+            >
+              همکاری کافه‌ها
+            </Link>
+          </nav>
+          {crmAccounts ? (
+            <PlatformPanel
+              key={userId ? 'account-' + userId : 'accounts'}
+              section="users"
+              viewerId={data.user.id}
+              userId={userId}
+            />
+          ) : (
+            <PartnerCrm />
+          )}
+        </>
+      ) : isOnboarding ? (
+        <PlatformCafeOnboarding />
       ) : (
-        <PlatformPanel
-          key={userId || selected}
-          section={selected}
-          viewerId={data.user.id}
-          userId={userId}
-        />
+        <PlatformPanel key={selected} section={selected} viewerId={data.user.id} />
       )}
     </>
   );
@@ -118,7 +152,7 @@ function PlatformPanel({
   viewerId,
   userId,
 }: {
-  section: Exclude<(typeof sections)[number][0], 'crm'>;
+  section: Exclude<(typeof sections)[number][0], 'crm' | 'cafe-onboarding'> | 'users';
   viewerId: string;
   userId?: string;
 }) {
@@ -130,7 +164,6 @@ function PlatformPanel({
   const router = useRouter();
   const searchParams = useSearchParams();
   const userQuery = searchParams.get('q') || '';
-  const userSearch = userQuery ? '?q=' + encodeURIComponent(userQuery) : '';
   const reportPeriod = searchParams.get('period') || 'week';
   const path = section === 'dashboard' ? 'admin' : 'admin/' + section;
   const searchQuery = section === 'users' ? userQuery : query;
@@ -165,7 +198,7 @@ function PlatformPanel({
         <div className="service-card-grid">
           {(
             [
-              ['حساب‌های کاربری', data?.users, '/admin/users'],
+              ['حساب‌های کاربری', data?.users, adminAccountHref()],
               ['کافه‌های عضو', data?.cafes, '/admin/cafes'],
               ['سفارش‌ها', data?.orders, '/admin/orders'],
               ['پیام‌های خوانده‌نشده', data?.unread, '/admin/messages'],
@@ -192,11 +225,13 @@ function PlatformPanel({
     panel = userId ? (
       account?.id === userId && (
         <div className="panel">
-          <Link className="button secondary" href={'/admin/users' + userSearch}>
+          <Link className="button secondary" href={adminAccountHref(undefined, userQuery)}>
             بازگشت به حساب‌ها
           </Link>
           <h2>{account.name}</h2>
-          <p dir="auto">{account.email || account.phone}</p>
+          <p>
+            <bdi>{account.email || account.phone}</bdi>
+          </p>
           <Form
             key={account.id}
             onSubmit={async (form) =>
@@ -241,17 +276,25 @@ function PlatformPanel({
     ) : (
       <>
         <div className="panel">
-          <Form
+          <form
             key={userQuery}
-            onSubmit={async (form) => {
+            className="form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
               const q = String(form.get('q') || '').trim();
-              router.push('/admin/users' + (q ? '?q=' + encodeURIComponent(q) : ''));
+              router.push(adminAccountHref(undefined, q));
             }}
           >
-            <Field label="جستجو با نام، ایمیل یا شماره همراه">
-              <input type="search" name="q" defaultValue={userQuery} />
-            </Field>
-          </Form>
+            <fieldset>
+              <Field label="جستجو با نام، ایمیل یا شماره همراه">
+                <input type="search" name="q" dir="auto" defaultValue={userQuery} />
+              </Field>
+              <button type="submit" className="button primary">
+                جستجو
+              </button>
+            </fieldset>
+          </form>
         </div>
         <div className="panel service-section">
           {Array.isArray(data?.users) &&
@@ -262,10 +305,7 @@ function PlatformPanel({
                   <br />
                   <bdi>{account.email || account.phone}</bdi>
                 </span>
-                <Link
-                  className="button secondary"
-                  href={'/admin/users/' + encodeURIComponent(account.id) + userSearch}
-                >
+                <Link className="button secondary" href={adminAccountHref(account.id, userQuery)}>
                   مشاهده حساب
                 </Link>
               </div>

@@ -1,9 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('specific tables and menu selections produce one linked server-priced reservation order', async ({
   request: owner,
   context,
   page,
+  createCafe,
 }, testInfo) => {
   const customer = context.request;
   const unique = `${testInfo.project.name}-${Date.now()}`;
@@ -20,28 +21,24 @@ test('specific tables and menu selections produce one linked server-priced reser
     });
     expect(response.status()).toBe(201);
   }
-  const created = await owner.post('/api/dashboard/cafes', {
-    data: {
-      name: 'کافه میز و منو',
-      description: 'داده مجزای آزمون رزرو و سفارش',
-      city: 'تهران',
-      address: 'تهران، خیابان آزمون رزرو',
-      phone: '09123456789',
-      opens: '08:00',
-      closes: '23:00',
-      capacity: 6,
-      pickup: false,
-      delivery: false,
-      active: true,
-      amenities: ['outdoor'],
-      tables: [
-        { id: 'window', name: 'میز کنار پنجره', seats: 2 },
-        { id: 'family', name: 'میز خانوادگی', seats: 4 },
-      ],
-    },
+  const cafeId = await createCafe(owner, {
+    name: 'کافه میز و منو',
+    description: 'داده مجزای آزمون رزرو و سفارش',
+    city: 'تهران',
+    address: 'تهران، خیابان آزمون رزرو',
+    phone: '09123456789',
+    opens: '08:00',
+    closes: '23:00',
+    capacity: 6,
+    pickup: false,
+    delivery: false,
+    active: true,
+    amenities: ['outdoor'],
+    tables: [
+      { id: 'window', name: 'میز کنار پنجره', seats: 2 },
+      { id: 'family', name: 'میز خانوادگی', seats: 4 },
+    ],
   });
-  expect(created.status()).toBe(200);
-  const cafeId = (await created.json()).id;
   const productResponse = await owner.post('/api/dashboard/products', {
     data: {
       cafe_id: cafeId,

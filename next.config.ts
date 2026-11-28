@@ -1,8 +1,15 @@
 import type { NextConfig } from 'next';
+import { adminAccountHref } from './src/lib/admin-links';
 
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  async redirects() {
+    return ['/admin/users', '/dashboard/admin/users'].flatMap((source) => [
+      { source, destination: adminAccountHref(), permanent: false },
+      { source: source + '/:id', destination: adminAccountHref() + '/:id', permanent: false },
+    ]);
+  },
   async headers() {
     return [
       {

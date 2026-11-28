@@ -179,7 +179,7 @@ const questions = [
   ],
   [
     'چطور کافه‌ام را در ویتکو مدیریت کنم؟',
-    'با حساب خود وارد شوید و از بخش ثبت و مدیریت کافه، صفحه کافه را بسازید. تنظیمات شعبه، منو، رزرو، میز و کارکنان در فضای کار کافه قرار دارند.',
+    'درخواست همکاری را بفرستید تا تیم ویتکو آن را بررسی کند. پس از اتصال کافه به حسابتان، از بخش مدیریت کافه به منو، رزرو، میزها و کارکنان دسترسی دارید.',
   ],
 ];
 
@@ -339,6 +339,7 @@ export function FaqView() {
 export function ContactView({ partnership = false }: { partnership?: boolean }) {
   const { data } = useApp();
   const [sent, setSent] = useState(false);
+  const hasCafe = Boolean(data?.user && data.cafes.some((cafe) => cafe.owner_id === data.user?.id));
   return (
     <div className="vitrin-marketing">
       <VitrinMarketingHeading
@@ -380,11 +381,21 @@ export function ContactView({ partnership = false }: { partnership?: boolean }) 
       <div className="vitrin-contact-grid">
         <aside className="vitrin-contact-aside">
           <section className="panel prose">
-            <h2>{partnership ? 'مدیریت کافه در ویترین کافه' : 'پیگیری سفارش و رزرو'}</h2>
-            <Link className="button secondary" href={partnership ? '/dashboard' : '/support'}>
-              {partnership ? <Store size={18} /> : <Headphones size={18} />}
-              {partnership ? 'ثبت و مدیریت کافه' : 'گفت‌وگو با پشتیبانی'}
-            </Link>
+            <h2>{partnership ? 'پیگیری همکاری با ویتکو' : 'پیگیری سفارش و رزرو'}</h2>
+            {partnership ? (
+              <>
+                <p>تیم ویتکو درخواست را بررسی می‌کند و برای ثبت کافه با شما تماس می‌گیرد.</p>
+                {hasCafe && (
+                  <Link className="button secondary" href="/dashboard">
+                    <Store size={18} /> مدیریت کافه
+                  </Link>
+                )}
+              </>
+            ) : (
+              <Link className="button secondary" href="/support">
+                <Headphones size={18} /> گفت‌وگو با پشتیبانی
+              </Link>
+            )}
             <p>
               <Link className="text-link" href={partnership ? '/contact' : '/partnership'}>
                 {partnership ? 'تماس با ما' : 'همکاری با ویترین کافه'}

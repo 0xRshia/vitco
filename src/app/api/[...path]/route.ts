@@ -53,9 +53,9 @@ import {
 } from '@/lib/table-service';
 import { operationsApi } from '@/lib/operations-api';
 import { resolveQr } from '@/lib/qr-mappings';
-import { ensureTableCanDisable } from '@/lib/table-states';
+import { updateOwnedCafe } from '@/lib/cafe-management';
 import { menuCategoriesFor, publicBranches, workingHours } from '@/lib/cafe-operations';
-import { platformAdmin, cafeHours } from '@/lib/cafe-access';
+import { platformAdmin } from '@/lib/cafe-access';
 import {
   changeMeeting,
   meetingChat,
@@ -94,7 +94,7 @@ import {
   publicTestimonials,
   submitContact,
 } from '@/lib/platform';
-import type { Cafe, CafeTable, Product, Order, Reservation, User } from '@/lib/types';
+import type { Cafe, Product, Order, Reservation, User } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -128,32 +128,6 @@ function options(value: unknown) {
       price: v.integer(o.price, 'قیمت', 0, 100000000),
     };
   });
-}
-function cafeTables(value: unknown): CafeTable[] {
-  const tables = v.list(value, 50).map((value) => {
-    const table = v.object(value);
-    return {
-      id: v.text(table.id, 'شناسه میز', 1, 100),
-      name: v.text(table.name, 'نام میز', 1, 80),
-      seats: v.integer(table.seats, 'ظرفیت میز', 1, 20),
-      vip: v.flag(table.vip),
-      enabled: table.enabled !== false,
-    };
-  });
-  v.ensure(
-    new Set(tables.map((t) => t.id)).size === tables.length &&
-      new Set(tables.map((t) => t.name)).size === tables.length,
-    'نام و شناسه میزها نباید تکراری باشند.',
-  );
-  return tables;
-}
-function galleryImages(value: unknown) {
-  const images = v.list(value, 10).map(v.imagePath);
-  v.ensure(
-    images.every(Boolean) && new Set(images).size === images.length,
-    'تصاویر گالری باید معتبر و غیرتکراری باشند.',
-  );
-  return JSON.stringify(images);
 }
 async function handle(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   try {
@@ -899,141 +873,10 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
           tickets: operatorTickets(account),
         });
       }
-      if (id === 'cafes' && (method === 'POST' || method === 'PUT')) {
-        const existing =
-          method === 'PUT' ? ownerCafe(account, v.text(input.id, 'کافه', 1, 100)) : null;
-        const parentId =
-          existing?.parent_id ||
-          (existing ? '' : v.text(input.parent_id ?? '', 'کافه اصلی', 0, 100));
-        if (parentId) {
-          const parent = ownerCafe(account, parentId);
-          v.ensure(!parent.parent_id && !parent.is_demo, 'برای شعبه یک کافه اصلی انتخاب کنید.');
-        }
-        const tables = cafeTables(input.tables ?? existing?.tables ?? []);
-        if (tables.some((table) => table.vip) && !cafeFeatures(existing?.id || '').vip_tables)
-          v.ensure(
-            tables.every(
-              (table) =>
-                !table.vip || existing?.tables.some((old) => old.id === table.id && old.vip),
-            ),
-            'امکان میز ویژه برای این شعبه فعال نیست.',
-            409,
-          );
-        const images = galleryImages(input.images ?? existing?.images ?? []);
-        const opens = v.time(input.opens),
-          closes = v.time(input.closes);
-        v.ensure(opens < closes, 'ساعت پایان باید بعد از شروع باشد.');
-        const amenities = v.list(input.amenities ?? [], 7).map((a) => v.text(a, 'امکانات', 1, 30));
-        v.ensure(
-          amenities.every((a) =>
-            ['wifi', 'music', 'smoking', 'outdoor', 'parking', 'work', 'family'].includes(a),
-          ),
-          'امکانات معتبر نیست.',
-        );
-        const values = [
-          v.text(input.name, 'نام کافه', 2, 100),
-          v.text(input.description, 'توضیحات', 5, 2000),
-          v.text(input.city, 'شهر', 2, 60),
-          v.text(input.address, 'آدرس', 5, 500),
-          v.phone(input.phone),
-          v.imagePath(input.image),
-          JSON.stringify(amenities),
-          v.coordinate(input.latitude, -90, 90),
-          v.coordinate(input.longitude, -180, 180),
-          opens,
-          closes,
-          v.integer(input.capacity, 'ظرفیت', 1, 500),
-          0,
-          v.flag(input.pickup) ? 1 : 0,
-          0,
-          v.flag(input.active) ? 1 : 0,
-          images,
-          JSON.stringify(tables),
-          v.integer(
-            input.invoice_discount_percent ?? existing?.invoice_discount_percent ?? 0,
-            'درصد تخفیف حضوری',
-            0,
-            99,
-          ),
-          v.imagePath(input.logo ?? existing?.logo),
-        ];
-        const cafeId = method === 'PUT' ? String(input.id) : randomUUID();
-        transaction(() => {
-          if (method === 'PUT') {
-            const bookings = all<Reservation>(
-              "SELECT * FROM reservations WHERE cafe_id=? AND status IN ('pending','confirmed') AND date>=?",
-              cafeId,
-              today(),
-            ).filter((r) => Date.parse(r.date + 'T' + r.time + ':00+03:30') + 3600000 > Date.now());
-            for (const booking of bookings) {
-              if (booking.table_id)
-                v.ensure(
-                  tables.some(
-                    (t) =>
-                      t.id === booking.table_id && t.seats >= booking.guests && t.enabled !== false,
-                  ),
-                  'میز دارای رزرو فعال را نمی‌توان حذف کرد یا ظرفیت آن را کاهش داد.',
-                  409,
-                );
-              const minutes = (time: string) =>
-                Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-              const hours = cafeHours({ ...existing!, opens, closes }, booking.date);
-              v.ensure(
-                minutes(booking.time) >= minutes(hours.opens) &&
-                  minutes(booking.time) + 60 <= minutes(hours.closes),
-                'ساعت کاری جدید نباید رزروهای فعال را خارج از ساعت پذیرش قرار دهد.',
-                409,
-              );
-              const occupancy = bookings
-                .filter(
-                  (r) =>
-                    r.date === booking.date &&
-                    Math.abs(minutes(r.time) - minutes(booking.time)) < 60,
-                )
-                .reduce((sum, r) => sum + r.guests, 0);
-              v.ensure(
-                Number(values[11]) >= occupancy,
-                'ظرفیت کافه نمی‌تواند کمتر از مهمانان رزروهای فعال باشد.',
-                409,
-              );
-            }
-            run(
-              'UPDATE cafes SET name=?,description=?,city=?,address=?,phone=?,image=?,amenities=?,latitude=?,longitude=?,opens=?,closes=?,capacity=?,delivery=?,pickup=?,delivery_fee=?,active=?,images=?,tables=?,invoice_discount_percent=?,logo=? WHERE id=? AND owner_id=?',
-              ...values,
-              cafeId,
-              account.id,
-            );
-            for (const previous of existing!.tables) {
-              const enabled = tables.some(
-                (table) => table.id === previous.id && table.enabled !== false,
-              );
-              if (values[15] && enabled) continue;
-              if (!enabled && previous.enabled !== false) ensureTableCanDisable(cafeId, previous);
-              const now = new Date().toISOString();
-              run(
-                "UPDATE table_codes SET revoked_at=? WHERE cafe_id=? AND table_id=? AND revoked_at=''",
-                now,
-                cafeId,
-                previous.id,
-              );
-              run(
-                "UPDATE cashier_calls SET status='cancelled',updated_at=? WHERE cafe_id=? AND table_id=? AND status IN ('pending','accepted')",
-                now,
-                cafeId,
-                previous.id,
-              );
-            }
-          } else
-            run(
-              'INSERT INTO cafes (name,description,city,address,phone,image,amenities,latitude,longitude,opens,closes,capacity,delivery,pickup,delivery_fee,active,images,tables,invoice_discount_percent,logo,id,owner_id,parent_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-              ...values,
-              cafeId,
-              account.id,
-              parentId || null,
-            );
-        });
-        return json({ id: cafeId });
-      }
+      if (id === 'cafes' && method === 'POST')
+        throw new v.AppError('ثبت کافه یا شعبه فقط از میز مدیریت ویتکو انجام می‌شود.', 403);
+      if (id === 'cafes' && !action && method === 'PUT')
+        return json(updateOwnedCafe(account, input));
       if (id === 'products' && action && method === 'DELETE') {
         const item = one<{ cafe_id: string }>('SELECT cafe_id FROM products WHERE id=?', action);
         v.ensure(item, 'محصول پیدا نشد.', 404);
@@ -1079,7 +922,7 @@ async function handle(request: NextRequest, context: { params: Promise<{ path: s
           JSON.stringify(addons),
           v.integer(input.max_addons ?? 2, 'حداکثر افزودنی', 0, 10),
           Number(vipOnly),
-          galleryImages(input.images ?? existingImages),
+          v.galleryImages(input.images ?? existingImages),
         ];
         const productId = method === 'PUT' ? String(input.id) : randomUUID();
         if (method === 'PUT')

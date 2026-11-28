@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { expect, test, type CreateCafe } from './fixtures';
 
 async function register(client: APIRequestContext, name: string) {
   const email = 'vitco-' + randomUUID() + '@example.test';
@@ -15,36 +16,34 @@ async function register(client: APIRequestContext, name: string) {
 }
 async function addCafe(
   owner: APIRequestContext,
+  createCafe: CreateCafe,
   name: string,
   tables: Record<string, unknown>[] = [],
 ) {
-  const result = await owner.post('/api/dashboard/cafes', {
-    data: {
-      name,
-      description: 'کافه برای تست مسیر خدمات حضوری',
-      city: 'تهران',
-      address: 'تهران، خیابان آزمون',
-      phone: '09123456789',
-      opens: '08:00',
-      closes: '23:00',
-      capacity: 8,
-      pickup: true,
-      active: true,
-      amenities: [],
-      tables,
-    },
+  return createCafe(owner, {
+    name,
+    description: 'کافه برای تست مسیر خدمات حضوری',
+    city: 'تهران',
+    address: 'تهران، خیابان آزمون',
+    phone: '09123456789',
+    opens: '08:00',
+    closes: '23:00',
+    capacity: 8,
+    pickup: true,
+    active: true,
+    amenities: [],
+    tables,
   });
-  expect(result.status(), await result.text()).toBe(200);
-  return (await result.json()).id as string;
 }
 
 test('a guest scans a table, calls the cashier, places an order and sees preparation status', async ({
   request: owner,
   page,
   browser,
+  createCafe,
 }) => {
   await register(owner, 'مدیر میز آزمون');
-  const cafeId = await addCafe(owner, 'کافه میز حضوری', [
+  const cafeId = await addCafe(owner, createCafe, 'کافه میز حضوری', [
     { id: 'terrace', name: 'میز تراس', seats: 4 },
   ]);
   const product = await owner.post('/api/dashboard/products', {
@@ -124,6 +123,7 @@ test('a guest scans a table, calls the cashier, places an order and sees prepara
 test('legacy storefront links and printed QR codes reach their registered café', async ({
   request: owner,
   page,
+  createCafe,
 }) => {
   await page.goto('/cafes/kafh-aaala/cart');
   await expect(page).toHaveURL('/cart?cafe=vitrin-aala');
@@ -141,7 +141,7 @@ test('legacy storefront links and printed QR codes reach their registered café'
   await expect(page).toHaveURL('/admin/articles');
 
   await register(owner, 'مدیر کدهای چاپ‌شده');
-  const cafeId = await addCafe(owner, 'کافه کدهای چاپ‌شده', [
+  const cafeId = await addCafe(owner, createCafe, 'کافه کدهای چاپ‌شده', [
     { id: 'old-table', name: 'میز کنار در', seats: 2 },
   ]);
   const path = '/api/operations/' + cafeId;
@@ -203,10 +203,11 @@ test('a café approves a meeting and only joined accounts can post or read chat'
   request: owner,
   context,
   page,
+  createCafe,
 }) => {
   await register(owner, 'مدیر دورهمی آزمون');
   await register(context.request, 'میزبان دورهمی آزمون');
-  const cafeId = await addCafe(owner, 'کافه دورهمی');
+  const cafeId = await addCafe(owner, createCafe, 'کافه دورهمی');
   const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   const response = await context.request.post('/api/meetings', {
     data: {

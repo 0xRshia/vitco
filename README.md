@@ -18,16 +18,17 @@ Open http://localhost:3000. The SQLite database is created automatically at
 `data/vitrin.sqlite`. There is no default password, privileged account, fabricated
 customer activity, or demo business catalog.
 
-Register with email and password, open **مدیریت کافه**, and add your café and menu.
-You can then receive real local orders and reservation requests, update statuses,
-create events and coupons, and answer order-related support requests. A separate
-customer account can be used to exercise the customer flow.
-
 The account identified by `PLATFORM_ADMIN_USER_ID` can open `/admin` for platform
-reports and customer profiles. Its partnership CRM at `/admin/crm` collects
-existing and new `/partnership` submissions and supports manual leads, sales
-stages, dated follow-ups, and staff notes. Café owners can open **مدیریت مشتریان**
-in their dashboard to see each café’s customers, purchases, reservations, and loyalty history.
+reports. The CRM at `/admin/crm` includes customer accounts and café partnerships.
+Partnership leads come from `/partnership` submissions or manual entry and support
+sales stages, dated follow-ups, and staff notes. The separate café onboarding
+panel at `/admin/cafe-onboarding` lets the platform admin register cafés and
+branches for existing Vitco accounts.
+
+Café owners use **مدیریت کافه** to maintain their menu, handle orders and
+reservations, create events and coupons, and answer support requests. The
+**مدیریت مشتریان** section shows their cafés’ customers, purchases, reservations,
+and loyalty history.
 
 ## Included views and behavior
 
@@ -115,10 +116,12 @@ into the repository. Its checkerboard screenshots are not used as app assets.
 | `ZARINPAL_ENV`                            | Explicit `live` or `sandbox`; sandbox does not charge real money                |
 | `ZARINPAL_CAFE_IDS`                       | Comma-separated café IDs without spaces, or explicit `*` for all managed cafés  |
 
-SMS and recovery screens explicitly explain when their service is not configured.
-No verification codes are exposed through the API or logs. Codes expire and are
-rate-limited. No external SMS, recovery email or bank transaction was performed
-during local validation.
+Vitco also accepts Vitrin Café’s `KAVENEGAR_OTP_TEMPLATE` setting. Set the API key
+and approved template name in the private runtime environment. Use a Verify
+Lookup template whose `%token` field contains the six-digit code. SMS codes last
+five minutes. Resending requires a one-minute wait. SMS and recovery screens
+explain when their service is unavailable, and verification codes stay out of
+API responses and application logs.
 
 Payment **at the café** remains available for menu orders and reservations. Optional Zarinpal online
 payment requires complete valid configuration and a public HTTPS callback origin
@@ -227,8 +230,8 @@ npm run build
 npm run start
 ```
 
-Place behind an HTTPS reverse proxy, set `APP_ORIGIN`, persist `data/`, configure
-provider credentials as needed, and register real café accounts. The current preview
+Place behind an HTTPS reverse proxy, set `APP_ORIGIN`, persist `data/`, and configure
+provider credentials as needed. The current preview
 at https://vitco.hmghadam.com and automatic main-branch deployments are described
 in [preview operations](docs/vitco-preview-deployment.md). The earlier dev.rshi.info
 deployment is documented separately in [historical deployment operations](docs/deployment.md).

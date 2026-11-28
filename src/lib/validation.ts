@@ -80,3 +80,11 @@ export function imagePath(value: unknown) {
   );
   return s;
 }
+export function galleryImages(value: unknown) {
+  const images = list(value, 10).map(imagePath);
+  ensure(
+    images.every(Boolean) && new Set(images).size === images.length,
+    'تصاویر گالری باید معتبر و غیرتکراری باشند.',
+  );
+  return JSON.stringify(images);
+}

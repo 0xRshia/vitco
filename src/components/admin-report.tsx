@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { adminAccountHref } from '@/lib/admin-links';
 import type { AdminOverview, AdminPeriod } from '@/lib/admin-overview';
 import { dateLabel, digits, money } from '@/lib/format';
 import { Badge, Field } from './ui';
@@ -191,7 +192,7 @@ export function AdminReport({ report }: { report: AdminOverview }) {
                     item.kind === 'tickets'
                       ? '/support/' + encodeURIComponent(item.id)
                       : item.kind === 'users'
-                        ? '/admin/users/' + encodeURIComponent(item.id)
+                        ? adminAccountHref(item.id)
                         : '/admin/' + item.kind
                   }
                 >

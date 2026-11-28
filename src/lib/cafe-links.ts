@@ -51,14 +51,10 @@ export function dashboardRedirect(path: string[]) {
   if (group === 'cafe' && path.length === 2) return '/dashboard';
   if (group === 'admin') {
     if (!cafe && path.length === 2) return '/admin';
-    if (cafe === 'users' && section && path.length === 4 && localId.test(section))
-      return '/admin/users/' + section;
     if (cafe === 'payments' && section === 'settings' && path.length === 4)
       return '/admin/payments';
     if (
-      ['cafes', 'orders', 'users', 'articles', 'testimonials', 'reviews', 'tickets'].includes(
-        cafe,
-      ) &&
+      ['cafes', 'orders', 'articles', 'testimonials', 'reviews', 'tickets'].includes(cafe) &&
       path.length === 3
     )
       return '/admin/' + cafe;

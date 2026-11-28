@@ -1,9 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('separate customer and owner accounts enforce prices, capacity, privacy and support access', async ({
   request: owner,
   context,
   page,
+  createCafe,
 }) => {
   const customer = context.request;
   const unique = Date.now();
@@ -23,25 +24,21 @@ test('separate customer and owner accounts enforce prices, capacity, privacy and
       ).status(),
     ).toBe(201);
   }
-  const cafeResponse = await owner.post('/api/dashboard/cafes', {
-    data: {
-      name: 'کافه سفارش و رویداد',
-      description: 'داده آزمون مدیریت در پایگاه مجزای تست',
-      city: 'تهران',
-      address: 'تهران، خیابان آزمون',
-      phone: '09123456789',
-      opens: '08:00',
-      closes: '23:00',
-      capacity: 2,
-      delivery: true,
-      pickup: true,
-      delivery_fee: 20000,
-      active: true,
-      amenities: [],
-    },
+  const cafeId = await createCafe(owner, {
+    name: 'کافه سفارش و رویداد',
+    description: 'داده آزمون مدیریت در پایگاه مجزای تست',
+    city: 'تهران',
+    address: 'تهران، خیابان آزمون',
+    phone: '09123456789',
+    opens: '08:00',
+    closes: '23:00',
+    capacity: 2,
+    delivery: true,
+    pickup: true,
+    delivery_fee: 20000,
+    active: true,
+    amenities: [],
   });
-  expect(cafeResponse.status()).toBe(200);
-  const cafeId = (await cafeResponse.json()).id;
   const productData = {
     cafe_id: cafeId,
     name: 'لاته با انتخاب اندازه',

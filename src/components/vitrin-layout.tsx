@@ -28,6 +28,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { adminCrmHref } from '@/lib/admin-links';
 import { api, useApp, useResource } from '@/lib/client';
 import { digits } from '@/lib/format';
 import { MobileNavigation } from './mobile-navigation';
@@ -480,9 +481,9 @@ function WorkspaceNav({ admin, cafe, owner }: { admin: boolean; cafe?: string; o
       links: [
         { href: '/admin', label: 'داشبورد پلتفرم', icon: LayoutDashboard },
         { href: '/admin/cafes', label: 'کافه‌ها', icon: Store },
+        { href: '/admin/cafe-onboarding', label: 'ثبت کافه و شعبه', icon: Store },
         { href: '/admin/orders', label: 'سفارشات', icon: ShoppingBag },
-        { href: '/admin/users', label: 'کاربران', icon: Users },
-        { href: '/admin/crm', label: 'پیگیری همکاری کافه‌ها', icon: MessageCircleMore },
+        { href: adminCrmHref, label: 'مشتریان و همکاری کافه‌ها', icon: Users },
       ],
     },
     {
@@ -511,7 +512,9 @@ function WorkspaceNav({ admin, cafe, owner }: { admin: boolean; cafe?: string; o
             {group.links.map(({ href, label, icon: Icon }) => {
               const [route, params] = href.split('?');
               const active =
-                path === route && query.get('tab') === new URLSearchParams(params).get('tab');
+                route === adminCrmHref
+                  ? path === route || path.startsWith(route + '/')
+                  : path === route && query.get('tab') === new URLSearchParams(params).get('tab');
               return (
                 <Link key={href} href={href} aria-current={active ? 'page' : undefined}>
                   <Icon size={17} /> {label}

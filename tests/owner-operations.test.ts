@@ -165,10 +165,6 @@ test('source dashboard customer links keep the selected café and member', () =>
     dashboardRedirect(['dashboard', 'cafes', 'my-cafe', 'loyalty', 'members', 'my-user']),
     '/operations/my-cafe?tab=customers&member=my-user',
   );
-  assert.equal(
-    dashboardRedirect(['dashboard', 'admin', 'users', 'my-user']),
-    '/admin/users/my-user',
-  );
 });
 
 test('home ranks current public products across cafés by quantities in completed menu orders', (t) => {

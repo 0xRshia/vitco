@@ -80,7 +80,15 @@ check(
 );
 
 for (const [label, keys] of [
-  ['ورود پیامکی کاوه‌نگار', ['KAVENEGAR_API_KEY', 'KAVENEGAR_TEMPLATE']],
+  [
+    'ورود پیامکی کاوه‌نگار',
+    [
+      'KAVENEGAR_API_KEY',
+      !configured('KAVENEGAR_TEMPLATE') && configured('KAVENEGAR_OTP_TEMPLATE')
+        ? 'KAVENEGAR_OTP_TEMPLATE'
+        : 'KAVENEGAR_TEMPLATE',
+    ],
+  ],
   ['ایمیل بازیابی Resend', ['RESEND_API_KEY', 'MAIL_FROM']],
 ]) {
   const count = keys.filter(configured).length;

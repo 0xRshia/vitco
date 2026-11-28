@@ -151,8 +151,17 @@ function LeadPage({ id }: { id: string }) {
         <Loading />
       ) : (
         <div className="service-card-grid service-section">
-          <section className="panel">
-            <h2>{existing ? 'پرونده همکاری' : 'ثبت سرنخ'}</h2>
+          <section className="panel" aria-labelledby="admin-lead-heading">
+            <div className="section-title">
+              <h2 id="admin-lead-heading">{existing ? 'پرونده همکاری' : 'ثبت سرنخ'}</h2>
+              {detail.data?.lead.stage === 'won' && (
+                <div>
+                  <Link href="/admin/cafe-onboarding" className="button secondary">
+                    ثبت کافه و شعبه
+                  </Link>
+                </div>
+              )}
+            </div>
             <LeadForm
               key={detail.data?.lead.revision ?? 'new'}
               lead={detail.data?.lead}

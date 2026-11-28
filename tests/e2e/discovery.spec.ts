@@ -1,9 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { MENU_CATEGORIES } from '../../src/lib/catalog';
 
 test('menu categories follow the selected location and café event paths use real published events', async ({
   request,
   page,
+  createCafe,
 }, testInfo) => {
   const unique = Date.now();
   const coffeeName = `قهوه دسته‌بندی ${unique}`;
@@ -28,25 +29,21 @@ test('menu categories follow the selected location and café event paths use rea
     ['شیراز', 'برگر', burgerName],
   ]) {
     const cafeName = `کافه ${city} دسته‌بندی ${unique}`;
-    const created = await request.post('/api/dashboard/cafes', {
-      data: {
-        name: cafeName,
-        description: 'داده واقعی آزمون در پایگاه داده موقت',
-        city,
-        address: 'خیابان آزمون دسته‌بندی',
-        phone: '09123456789',
-        opens: '08:00',
-        closes: '23:00',
-        capacity: 10,
-        pickup: true,
-        delivery: false,
-        delivery_fee: 0,
-        active: true,
-        amenities: ['wifi'],
-      },
+    const id = await createCafe(request, {
+      name: cafeName,
+      description: 'داده واقعی آزمون در پایگاه داده موقت',
+      city,
+      address: 'خیابان آزمون دسته‌بندی',
+      phone: '09123456789',
+      opens: '08:00',
+      closes: '23:00',
+      capacity: 10,
+      pickup: true,
+      delivery: false,
+      delivery_fee: 0,
+      active: true,
+      amenities: ['wifi'],
     });
-    expect(created.status()).toBe(200);
-    const id = (await created.json()).id;
     cafes.push({ id, name: cafeName, city });
     expect(
       (

@@ -269,18 +269,18 @@ export function HomeView() {
             <Empty
               title="فعلاً کافه‌ای در این بخش معرفی نشده است"
               href="/partnership"
-              label="درخواست معرفی کافه"
+              label="درخواست همکاری"
               icon="store"
             />
           ))}
       </section>
-      <Link href="/dashboard" className="home-owner-link">
+      <Link href="/partnership" className="home-owner-link">
         <span className="home-owner-icon">
           <Store size={23} />
         </span>
         <span>
-          <strong>کافه‌ات را به ویتکو بیاور</strong>
-          <small>مدیریت منو، سفارش‌ها و رزروها در یک‌جا</small>
+          <strong>همکاری کافه‌ها با ویتکو</strong>
+          <small>درخواستت را برای بررسی به تیم ویتکو بفرست</small>
         </span>
         <ArrowUpLeft size={20} />
       </Link>

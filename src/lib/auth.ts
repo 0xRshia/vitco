@@ -115,31 +115,45 @@ export function notify(userId: string, title: string, body: string, href: string
       userId,
     );
 }
-export const smsAvailable = () =>
-  Boolean(process.env.KAVENEGAR_API_KEY?.trim() && process.env.KAVENEGAR_TEMPLATE?.trim());
+function smsConfiguration() {
+  const apiKey = process.env.KAVENEGAR_API_KEY?.trim();
+  const template =
+    process.env.KAVENEGAR_TEMPLATE?.trim() || process.env.KAVENEGAR_OTP_TEMPLATE?.trim();
+  return apiKey && template ? { apiKey, template } : null;
+}
+
+export const smsAvailable = () => Boolean(smsConfiguration());
 export const mailAvailable = () =>
   Boolean(process.env.RESEND_API_KEY?.trim() && process.env.MAIL_FROM?.trim());
 export async function sendCode(target: string, purpose: 'phone' | 'reset', ownerId = '') {
-  ensure(
-    purpose === 'phone' ? smsAvailable() : mailAvailable(),
-    purpose === 'phone'
-      ? 'ورود پیامکی هنوز فعال نشده است. از ورود با ایمیل استفاده کنید.'
-      : 'بازیابی رمز از طریق ایمیل هنوز فعال نشده است.',
-    503,
-  );
-  limit('code:' + target, 3, 600);
+  const sms = purpose === 'phone' ? smsConfiguration() : null;
+  if (purpose === 'phone') {
+    ensure(sms, 'ورود پیامکی هنوز فعال نشده است. از ورود با ایمیل استفاده کنید.', 503);
+    const now = Date.now();
+    const cooldown = run(
+      `INSERT INTO rate_limits (key,count,expires) VALUES (?,1,?)
+      ON CONFLICT(key) DO UPDATE SET expires=excluded.expires WHERE rate_limits.expires<=?`,
+      'sms-resend:' + target,
+      now + 60_000,
+      now,
+    );
+    ensure(cooldown.changes, 'برای ارسال دوباره کد یک دقیقه صبر کنید.', 429);
+  } else {
+    ensure(mailAvailable(), 'بازیابی رمز از طریق ایمیل هنوز فعال نشده است.', 503);
+  }
+  limit('code:' + target, 3, sms ? 900 : 600);
   const code = String(randomInt(100000, 1000000));
   try {
-    if (purpose === 'phone') {
+    if (sms) {
       const res = await fetch(
-        `https://api.kavenegar.com/v1/${process.env.KAVENEGAR_API_KEY}/verify/lookup.json`,
+        `https://api.kavenegar.com/v1/${encodeURIComponent(sms.apiKey)}/verify/lookup.json`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({
             receptor: target,
             token: code,
-            template: process.env.KAVENEGAR_TEMPLATE!,
+            template: sms.template,
           }),
           signal: AbortSignal.timeout(15000),
         },
@@ -172,7 +186,7 @@ export async function sendCode(target: string, purpose: 'phone' | 'reset', owner
       target,
       ownerId ? purpose + ':' + ownerId : purpose,
       hash(target + code),
-      Date.now() + 600000,
+      Date.now() + (sms ? 300_000 : 600_000),
     );
   } catch (error) {
     if (error instanceof AppError) throw error;

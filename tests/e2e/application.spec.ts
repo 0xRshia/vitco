@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('public views are Persian, RTL, responsive, navigable and free of browser errors', async ({
   page,
@@ -86,7 +86,9 @@ test('public views are Persian, RTL, responsive, navigable and free of browser e
 test('real account, cafe, product, order and reservation workflows persist in SQLite', async ({
   page,
   context,
-}) => {
+  browser,
+  adminRequest,
+}, testInfo) => {
   const email = `workflow-${Date.now()}@example.test`;
   await page.goto('/register');
   await page.getByLabel('نام و نام خانوادگی').fill('همراه آزمون');
@@ -95,17 +97,50 @@ test('real account, cafe, product, order and reservation workflows persist in SQ
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'ساخت حساب', exact: true }).click();
   await expect(page).toHaveURL('/profile');
+  expect((await context.request.post('/api/dashboard/cafes', { data: {} })).status()).toBe(403);
+  expect((await context.request.get('/api/admin/cafe-onboarding')).status()).toBe(403);
+  expect((await context.request.post('/api/admin/cafe-onboarding', { data: {} })).status()).toBe(
+    403,
+  );
+  await page.goto('/admin/cafe-onboarding');
+  await expect(page.getByText('دسترسی میز مدیریت ویتکو مجاز نیست.')).toBeVisible();
+
+  const { user: owner } = await (await context.request.get('/api/bootstrap')).json();
+  const admin = await browser.newContext({
+    ...testInfo.project.use,
+    storageState: await adminRequest.storageState(),
+  });
+  try {
+    const adminPage = await admin.newPage();
+    await adminPage.goto('/admin/cafe-onboarding');
+    await expect(adminPage.getByRole('heading', { name: 'ثبت کافه و شعبه' })).toBeVisible();
+    await adminPage.getByLabel('جست‌وجوی حساب مالک').fill(email);
+    await adminPage.getByLabel('حساب مالک', { exact: true }).selectOption(owner.id);
+    await adminPage.getByLabel('نام کافه', { exact: true }).fill('کافه آزمون مستقل');
+    await adminPage.getByLabel('معرفی کافه').fill('داده آزمون در پایگاه داده مجزای تست');
+    await adminPage.getByLabel('شهر', { exact: true }).fill('تهران');
+    await adminPage.getByLabel('شماره همراه کافه').fill('09123456789');
+    await adminPage.getByLabel('نشانی کامل').fill('تهران، خیابان آزمون');
+    const submitted = adminPage.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/admin/cafe-onboarding',
+    );
+    await adminPage.getByRole('button', { name: 'ذخیره و ادامه' }).click();
+    const created = await submitted;
+    expect(created.status(), await created.text()).toBe(200);
+    await expect(
+      adminPage.getByRole('region', { name: 'نتیجه ثبت کافه' }).getByRole('status'),
+    ).toHaveText('«کافه آزمون مستقل» به حساب مالک اضافه شد.');
+  } finally {
+    await admin.close();
+  }
+
   await page.goto('/dashboard');
-  await page.getByRole('button', { name: 'ثبت کافه', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('نام کافه', { exact: true }).fill('کافه آزمون مستقل');
-  await dialog.getByLabel('معرفی کافه').fill('داده آزمون در پایگاه داده مجزای تست');
-  await dialog.getByLabel('شهر', { exact: true }).fill('تهران');
-  await dialog.getByLabel('شماره همراه کافه').fill('09123456789');
-  await dialog.getByLabel('نشانی کامل').fill('تهران، خیابان آزمون');
-  await dialog.getByRole('button', { name: 'ذخیره و ادامه' }).click();
-  await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('heading', { name: 'کافه آزمون مستقل' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ثبت کافه', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'افزودن شعبه', exact: true })).toHaveCount(0);
+  const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: 'مدیریت منو', exact: true }).click();
   await page.getByRole('button', { name: 'محصول جدید' }).click();
   await dialog.getByLabel('نام محصول').fill('قهوه آزمون');
@@ -167,6 +202,8 @@ test('API rejects cross-origin writes, unauthenticated writes and unavailable SM
   request,
 }) => {
   expect((await request.post('/api/orders', { data: {} })).status()).toBe(401);
+  expect((await request.get('/api/admin/cafe-onboarding')).status()).toBe(401);
+  expect((await request.post('/api/admin/cafe-onboarding', { data: {} })).status()).toBe(401);
   expect(
     (
       await request.post('/api/auth/register', {

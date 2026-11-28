@@ -1,6 +1,12 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
+import { test, expect, type CreateCafe } from './fixtures';
 
-async function setup(client: APIRequestContext, suffix: string, percent = 30) {
+async function setup(
+  client: APIRequestContext,
+  createCafe: CreateCafe,
+  suffix: string,
+  percent = 30,
+) {
   expect(
     (
       await client.post('/api/auth/register', {
@@ -28,9 +34,7 @@ async function setup(client: APIRequestContext, suffix: string, percent = 30) {
     longitude: 51.4,
     invoice_discount_percent: percent,
   };
-  const response = await client.post('/api/dashboard/cafes', { data: cafeData });
-  expect(response.status()).toBe(200);
-  const cafe = { ...cafeData, id: (await response.json()).id };
+  const cafe = { ...cafeData, id: await createCafe(client, cafeData) };
   expect(
     (
       await client.post('/api/dashboard/products', {
@@ -57,20 +61,17 @@ async function setup(client: APIRequestContext, suffix: string, percent = 30) {
 test('responsive map selects café details, supports drawer and filters, and opens menu options', async ({
   page,
   context,
+  createCafe,
 }, testInfo) => {
   const unique = Date.now() + '-' + testInfo.project.name;
-  const cafe = await setup(context.request, unique);
-  const secondResponse = await context.request.post('/api/dashboard/cafes', {
-    data: {
-      ...cafe,
-      name: `کافه فضای باز ${unique}`,
-      amenities: ['outdoor'],
-      latitude: 35.72,
-      longitude: 51.42,
-    },
+  const cafe = await setup(context.request, createCafe, unique);
+  const secondId = await createCafe(context.request, {
+    ...cafe,
+    name: `کافه فضای باز ${unique}`,
+    amenities: ['outdoor'],
+    latitude: 35.72,
+    longitude: 51.42,
   });
-  expect(secondResponse.status()).toBe(200);
-  const secondId = (await secondResponse.json()).id;
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 35.7, longitude: 51.4 });
   await page.goto('/');
@@ -158,9 +159,10 @@ test('responsive map selects café details, supports drawer and filters, and ope
 test('invoice amount, owner discounts and coupons produce a real quote; disabled gateway creates no order', async ({
   page,
   context,
+  createCafe,
 }, testInfo) => {
   const unique = Date.now() + '-' + testInfo.project.name;
-  const cafe = await setup(context.request, unique);
+  const cafe = await setup(context.request, createCafe, unique);
   const coupon = await context.request.post('/api/dashboard/coupons', {
     data: { cafe_id: cafe.id, code: 'BILL40', percent: 40, expires: '2099-12-31', max_uses: 10 },
   });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { all, hydrate, one, run, transaction } from './database';
 import { platformAdmin } from './cafe-access';
 import { cafeFeatures, setFeatures } from './cafe-features';
+import { cafeOnboardingOptions, createManagedCafe } from './cafe-management';
 import { operatorTickets } from './tickets';
 import { adminOverview } from './admin-overview';
 import { cafeSql, transitionOrder } from './commerce';
@@ -376,6 +377,10 @@ export function adminApi(
 ) {
   v.ensure(platformAdmin(user), 'دسترسی میز مدیریت ویتکو مجاز نیست.', 403);
   const [, section, id] = path;
+  if (section === 'cafe-onboarding' && path.length === 2) {
+    if (method === 'GET') return cafeOnboardingOptions(params);
+    if (method === 'POST') return createManagedCafe(input);
+  }
   if (section === 'crm') return partnerCrmApi(user, path.slice(2), method, input, params);
   if (method === 'GET') {
     if (!section)

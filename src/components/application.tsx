@@ -180,7 +180,13 @@ export function Application() {
       view = <ContactView key={page} partnership={page === 'partnership'} />;
       break;
     case 'admin':
-      view = <PlatformAdminView section={id} userId={id === 'users' ? segments[2] : undefined} />;
+      view = (
+        <PlatformAdminView
+          section={id}
+          crmAccounts={id === 'crm' && segments[2] === 'users'}
+          userId={segments[3]}
+        />
+      );
       break;
     default:
       view = auth ? <AuthView key={page} page={page} /> : <InfoView page={page} />;
@@ -261,9 +267,9 @@ export function Application() {
             <Store size={22} />
           </span>
           <h3>صاحب کافه‌اید؟</h3>
-          <p>کافه‌تان را به ویتکو اضافه کنید.</p>
-          <Link href="/dashboard">
-            ثبت و مدیریت کافه
+          <p>با تیم ویتکو درباره همکاری گفت‌وگو کنید.</p>
+          <Link href="/partnership">
+            درخواست همکاری
             <ArrowUpLeft size={17} />
           </Link>
         </div>

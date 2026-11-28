@@ -1,8 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('unconfigured online payments stay unavailable and forged returns never mark offline orders paid', async ({
   page,
   context,
+  createCafe,
 }) => {
   const api = context.request;
   const bootstrap = await (await api.get('/api/bootstrap')).json();
@@ -19,25 +20,21 @@ test('unconfigured online payments stay unavailable and forged returns never mar
       })
     ).status(),
   ).toBe(201);
-  const cafeResponse = await api.post('/api/dashboard/cafes', {
-    data: {
-      name: 'کافه پرداخت محلی',
-      description: 'آزمون پرداخت بدون درگاه پیکربندی‌شده',
-      city: 'تهران',
-      address: 'تهران، نشانی آزمون پرداخت',
-      phone: '09123456789',
-      opens: '08:00',
-      closes: '23:00',
-      capacity: 8,
-      delivery: false,
-      pickup: true,
-      delivery_fee: 0,
-      active: true,
-      amenities: [],
-    },
+  const cafeId = await createCafe(api, {
+    name: 'کافه پرداخت محلی',
+    description: 'آزمون پرداخت بدون درگاه پیکربندی‌شده',
+    city: 'تهران',
+    address: 'تهران، نشانی آزمون پرداخت',
+    phone: '09123456789',
+    opens: '08:00',
+    closes: '23:00',
+    capacity: 8,
+    delivery: false,
+    pickup: true,
+    delivery_fee: 0,
+    active: true,
+    amenities: [],
   });
-  expect(cafeResponse.status()).toBe(200);
-  const cafeId = (await cafeResponse.json()).id;
   const productResponse = await api.post('/api/dashboard/products', {
     data: {
       cafe_id: cafeId,

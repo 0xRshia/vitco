@@ -13,6 +13,7 @@ function inspect(overrides: Record<string, string> = {}, production = false) {
       APP_ORIGIN: 'http://localhost:3000',
       KAVENEGAR_API_KEY: '',
       KAVENEGAR_TEMPLATE: '',
+      KAVENEGAR_OTP_TEMPLATE: '',
       RESEND_API_KEY: '',
       MAIL_FROM: '',
       SUPPORT_USER_ID: '',
@@ -103,6 +104,12 @@ test('partial provider configuration fails without exposing credentials', () => 
   assert.ok(!result.stdout.includes(secret));
   assert.ok(!result.stderr.includes(secret));
 });
+
+test('readiness accepts Vitrin Café’s Kavenegar template setting', () => {
+  const config = { KAVENEGAR_API_KEY: 'test-only-api-key', KAVENEGAR_OTP_TEMPLATE: 'otp' };
+  assert.equal(inspect(config).status, 0);
+  assert.equal(inspect({ ...config, KAVENEGAR_API_KEY: '' }).status, 1);
+});
 test('deployment configuration requires a canonical public HTTPS origin', () => {
   for (const APP_ORIGIN of [
     '',
@@ -118,7 +125,13 @@ test('deployment configuration requires a canonical public HTTPS origin', () => 
   assert.equal(inspect({ APP_ORIGIN: 'https://vitco.example.test' }, true).status, 0);
 });
 test('whitespace-only provider keys never enable sign-in or recovery', () => {
-  const keys = ['KAVENEGAR_API_KEY', 'KAVENEGAR_TEMPLATE', 'RESEND_API_KEY', 'MAIL_FROM'] as const;
+  const keys = [
+    'KAVENEGAR_API_KEY',
+    'KAVENEGAR_TEMPLATE',
+    'KAVENEGAR_OTP_TEMPLATE',
+    'RESEND_API_KEY',
+    'MAIL_FROM',
+  ] as const;
   const previous = keys.map((key) => process.env[key]);
   try {
     keys.forEach((key) => {

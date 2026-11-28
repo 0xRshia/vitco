@@ -1,10 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { today, dateLabel } from '../../src/lib/format';
 
 test('owner reports use real customer orders and pricing previews preserve historical totals', async ({
   page,
   context,
   request: customer,
+  createCafe,
 }, testInfo) => {
   const owner = context.request;
   const unique = Date.now() + '-' + Math.random().toString(16).slice(2);
@@ -24,26 +25,22 @@ test('owner reports use real customer orders and pricing previews preserve histo
       ).status(),
     ).toBe(201);
   }
-  const cafeResponse = await owner.post('/api/dashboard/cafes', {
-    data: {
-      name: 'کافه گزارش ' + unique,
-      description: 'کافه مخصوص آزمون گزارش‌ها در پایگاه داده جداگانه',
-      city: 'تهران',
-      address: 'تهران، نشانی آزمون گزارش',
-      phone: '09123456789',
-      opens: '08:00',
-      closes: '23:00',
-      capacity: 10,
-      delivery: false,
-      pickup: true,
-      delivery_fee: 0,
-      active: true,
-      amenities: [],
-      tables: [{ id: 'window', name: 'کنار پنجره', seats: 4 }],
-    },
+  const cafeId = await createCafe(owner, {
+    name: 'کافه گزارش ' + unique,
+    description: 'کافه مخصوص آزمون گزارش‌ها در پایگاه داده جداگانه',
+    city: 'تهران',
+    address: 'تهران، نشانی آزمون گزارش',
+    phone: '09123456789',
+    opens: '08:00',
+    closes: '23:00',
+    capacity: 10,
+    delivery: false,
+    pickup: true,
+    delivery_fee: 0,
+    active: true,
+    amenities: [],
+    tables: [{ id: 'window', name: 'کنار پنجره', seats: 4 }],
   });
-  expect(cafeResponse.status()).toBe(200);
-  const cafeId = (await cafeResponse.json()).id;
   const productResponse = await owner.post('/api/dashboard/products', {
     data: {
       cafe_id: cafeId,
