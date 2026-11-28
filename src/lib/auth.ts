@@ -8,6 +8,7 @@ import {
 } from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
 import { one, run } from './database';
+import { sendSmsCode, smsConfiguration } from './otp-sms';
 import type { User } from './types';
 import { AppError, email, ensure, phone, text } from './validation';
 
@@ -115,13 +116,6 @@ export function notify(userId: string, title: string, body: string, href: string
       userId,
     );
 }
-function smsConfiguration() {
-  const apiKey = process.env.KAVENEGAR_API_KEY?.trim();
-  const template =
-    process.env.KAVENEGAR_TEMPLATE?.trim() || process.env.KAVENEGAR_OTP_TEMPLATE?.trim();
-  return apiKey && template ? { apiKey, template } : null;
-}
-
 export const smsAvailable = () => Boolean(smsConfiguration());
 export const mailAvailable = () =>
   Boolean(process.env.RESEND_API_KEY?.trim() && process.env.MAIL_FROM?.trim());
@@ -145,25 +139,7 @@ export async function sendCode(target: string, purpose: 'phone' | 'reset', owner
   const code = String(randomInt(100000, 1000000));
   try {
     if (sms) {
-      const res = await fetch(
-        `https://api.kavenegar.com/v1/${encodeURIComponent(sms.apiKey)}/verify/lookup.json`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            receptor: target,
-            token: code,
-            template: sms.template,
-          }),
-          signal: AbortSignal.timeout(15000),
-        },
-      );
-      const data = await res.json();
-      ensure(
-        res.ok && data.return?.status === 200,
-        'ارسال پیامک انجام نشد. دوباره تلاش کنید.',
-        502,
-      );
+      await sendSmsCode(sms, target, code);
     } else {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',

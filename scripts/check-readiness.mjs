@@ -80,6 +80,7 @@ check(
 );
 
 for (const [label, keys] of [
+  ['ورود پیامکی ایده‌کاوان', ['IDEKAVAN_API_KEY', 'IDEKAVAN_SENDER']],
   [
     'ورود پیامکی کاوه‌نگار',
     [
@@ -95,16 +96,22 @@ for (const [label, keys] of [
   const padded = keys.some(
     (key) => configured(key) && process.env[key] !== process.env[key].trim(),
   );
+  const senderInvalid =
+    keys.includes('IDEKAVAN_SENDER') &&
+    configured('IDEKAVAN_SENDER') &&
+    !/^98\d{6,13}$/.test(process.env.IDEKAVAN_SENDER);
   check(
     label,
-    (count === 0 || count === keys.length) && !padded,
+    (count === 0 || count === keys.length) && !padded && !senderInvalid,
     padded
       ? 'فاصله اضافی ابتدا یا انتهای تنظیمات را حذف کنید'
-      : count === 0
-        ? 'غیرفعال؛ اختیاری'
-        : count === keys.length
-          ? 'تنظیمات موجود است؛ اعتبار و تحویل واقعی هنوز باید بررسی شود'
-          : `تنظیمات ناقص است؛ هر دو متغیر ${keys.join(' و ')} لازم‌اند`,
+      : senderInvalid
+        ? 'شماره فرستنده باید با ۹۸ شروع شود و فقط عدد داشته باشد'
+        : count === 0
+          ? 'غیرفعال؛ اختیاری'
+          : count === keys.length
+            ? 'تنظیمات موجود است؛ اعتبار و تحویل واقعی هنوز باید بررسی شود'
+            : `تنظیمات ناقص است؛ هر دو متغیر ${keys.join(' و ')} لازم‌اند`,
   );
 }
 const supportId = process.env.SUPPORT_USER_ID;

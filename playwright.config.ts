@@ -33,6 +33,8 @@ export default defineConfig({
       DATABASE_PATH: join(mkdtempSync(join(tmpdir(), 'vitrin-e2e-')), 'test.sqlite'),
       PLATFORM_ADMIN_USER_ID: 'vitco-playwright-admin',
       APP_ORIGIN: 'http://localhost:3100',
+      IDEKAVAN_API_KEY: '',
+      IDEKAVAN_SENDER: '',
       KAVENEGAR_API_KEY: '',
       KAVENEGAR_TEMPLATE: '',
       KAVENEGAR_OTP_TEMPLATE: '',

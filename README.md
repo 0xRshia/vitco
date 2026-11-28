@@ -110,13 +110,16 @@ into the repository. Its checkerboard screenshots are not used as app assets.
 | `DATABASE_PATH`                           | Persistent SQLite file; default `./data/vitrin.sqlite`                          |
 | `APP_ORIGIN`                              | Canonical origin; set the real HTTPS origin for deployment                      |
 | `KAVENEGAR_API_KEY`, `KAVENEGAR_TEMPLATE` | Real Kavenegar Verify Lookup SMS login                                          |
+| `IDEKAVAN_API_KEY`, `IDEKAVAN_SENDER`     | Ideh Kavan SMS login. Set both to select this provider.                         |
 | `RESEND_API_KEY`, `MAIL_FROM`             | Real Resend password-recovery email from a verified sender                      |
 | `SUPPORT_USER_ID`                         | UUID of a trusted existing account allowed to read/reply to all support tickets |
 | `ZARINPAL_MERCHANT_ID`                    | Complete merchant UUID; keep private and out of tracked files                   |
 | `ZARINPAL_ENV`                            | Explicit `live` or `sandbox`; sandbox does not charge real money                |
 | `ZARINPAL_CAFE_IDS`                       | Comma-separated café IDs without spaces, or explicit `*` for all managed cafés  |
 
-Vitco also accepts Vitrin Café’s `KAVENEGAR_OTP_TEMPLATE` setting. Set the API key
+Ideh Kavan uses a registered sender in international format without `+` and an API key
+permitted to send from the deployment server’s IP. Keep both in the private runtime environment.
+With the Ideh Kavan settings absent, Vitco accepts Vitrin Café’s `KAVENEGAR_OTP_TEMPLATE` setting. Set the API key
 and approved template name in the private runtime environment. Use a Verify
 Lookup template whose `%token` field contains the six-digit code. SMS codes last
 five minutes. Resending requires a one-minute wait. SMS and recovery screens

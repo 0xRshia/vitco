@@ -11,6 +11,8 @@ function inspect(overrides: Record<string, string> = {}, production = false) {
     env: {
       ...process.env,
       APP_ORIGIN: 'http://localhost:3000',
+      IDEKAVAN_API_KEY: '',
+      IDEKAVAN_SENDER: '',
       KAVENEGAR_API_KEY: '',
       KAVENEGAR_TEMPLATE: '',
       KAVENEGAR_OTP_TEMPLATE: '',
@@ -110,6 +112,13 @@ test('readiness accepts Vitrin Café’s Kavenegar template setting', () => {
   assert.equal(inspect(config).status, 0);
   assert.equal(inspect({ ...config, KAVENEGAR_API_KEY: '' }).status, 1);
 });
+
+test('Idekavan readiness requires both server settings and an international sender', () => {
+  const settings = { IDEKAVAN_API_KEY: 'test-key', IDEKAVAN_SENDER: '9890000000' };
+  assert.equal(inspect(settings).status, 0);
+  assert.equal(inspect({ IDEKAVAN_API_KEY: settings.IDEKAVAN_API_KEY }).status, 1);
+  assert.equal(inspect({ ...settings, IDEKAVAN_SENDER: '+' + settings.IDEKAVAN_SENDER }).status, 1);
+});
 test('deployment configuration requires a canonical public HTTPS origin', () => {
   for (const APP_ORIGIN of [
     '',
@@ -126,6 +135,8 @@ test('deployment configuration requires a canonical public HTTPS origin', () => 
 });
 test('whitespace-only provider keys never enable sign-in or recovery', () => {
   const keys = [
+    'IDEKAVAN_API_KEY',
+    'IDEKAVAN_SENDER',
     'KAVENEGAR_API_KEY',
     'KAVENEGAR_TEMPLATE',
     'KAVENEGAR_OTP_TEMPLATE',
